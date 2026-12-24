@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+.venv/
+venv/
+
+# Testing / tooling
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Data: never committed. Everything under data/ is fetched by
+# scripts/fetch_data.py and recorded in data/manifest.json, which IS committed
+# so a reader can verify they fetched the same bytes.
+data/*
+!data/.gitkeep
+!data/manifest.json
+
+# Pipeline outputs
+results/
+work/
+.snakemake/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

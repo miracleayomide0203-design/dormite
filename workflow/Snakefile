@@ -1,0 +1,207 @@
+# dormiTE pipeline.
+#
+# Stages are deliberately coarse: each one corresponds to a CLI subcommand, so
+# any stage can be run and inspected by hand without Snakemake. The DAG exists to
+# make the dependencies explicit and the reruns correct, not to hide the tool.
+#
+#   snakemake --cores 4 --configfile config/config.yaml
+#
+# Data acquisition is a separate stage (`fetch`) because analysis must be a pure
+# function of files on disk: if the network can change a result, the result is
+# not reproducible.
+
+from pathlib import Path
+
+configfile: "config/config.yaml"
+
+DATA = Path(config.get("data_dir", "data"))
+RESULTS = Path(config.get("results_dir", "results"))
+CHROMS = config.get("chroms") or []
+FAMILIES = config.get("families", ["Alu"])
+
+CHROM_ARG = ("--chroms " + " ".join(CHROMS)) if CHROMS else ""
+FAMILY_ARG = ("--family " + " ".join(FAMILIES)) if FAMILIES else ""
+
+
+# Survival needs a clinical table, which no public dataset in this repository
+# supplies. The default target therefore stops at the stages that can actually
+# run from `python scripts/fetch_data.py` alone; set `clinical:` in the config to
+# pull the survival and report stages in. A default target that cannot complete
+# is worse than a smaller one.
+_TARGETS = [
+    RESULTS / "irpairs" / "ir_pairs.tsv.gz",
+    RESULTS / "quant" / "counts.tsv.gz",
+    RESULTS / "score" / "scores.tsv",
+    RESULTS / "de" / "de_results.tsv.gz",
+]
+if config.get("clinical"):
+    _TARGETS.append(RESULTS / "report.md")
+
+
+rule all:
+    input:
+        _TARGETS,
+
+
+rule fetch:
+    """Download and checksum every external input.
+
+    Writes data/manifest.json, which IS committed, so a reader can confirm they
+    fetched the same bytes. Nothing else in the pipeline touches the network.
+    """
+    output:
+        rm_out=DATA / "rm.out.gz",
+        gtf=DATA / "genomic.gtf.gz",
+        manifest=DATA / "manifest.json",
+    params:
+        assembly=config.get("assembly", "GCF_000001405.40_GRCh38.p14"),
+    shell:
+        "python scripts/fetch_data.py --assembly {params.assembly} --out-dir {DATA}"
+
+
+rule annotate:
+    """RepeatMasker (+ GTF) -> TE locus table with exon-overlap flags."""
+    input:
+        rm_out=rules.fetch.output.rm_out,
+        gtf=rules.fetch.output.gtf,
+    output:
+        te_loci=RESULTS / "annotate" / "te_loci.tsv.gz",
+        transcripts=RESULTS / "annotate" / "transcripts.tsv.gz",
+        three_utr=RESULTS / "annotate" / "three_utr.tsv.gz",
+        # Declared because `irpairs` needs it to tell an intronic pair from an
+        # exonic one. Leaving it undeclared is how it came to be passed the TE
+        # locus table instead, which silently made `shared_intron` unreachable.
+        exons=RESULTS / "annotate" / "exons.tsv.gz",
+    params:
+        chroms=CHROM_ARG,
+        min_length=config.get("min_element_length", 1),
+        chrom_map=f"--chrom-map {config['chrom_map']}" if config.get("chrom_map") else "",
+    log:
+        RESULTS / "logs" / "annotate.log",
+    shell:
+        "dormite annotate --rm-out {input.rm_out} --gtf {input.gtf} "
+        "{params.chroms} {params.chrom_map} --min-length {params.min_length} "
+        "--out {output.te_loci} > {log} 2>&1"
+
+
+rule irpairs:
+    """Inverted-repeat pair catalogue with transcript context."""
+    input:
+        te_loci=rules.annotate.output.te_loci,
+        transcripts=rules.annotate.output.transcripts,
+        three_utr=rules.annotate.output.three_utr,
+        exons=rules.annotate.output.exons,
+    output:
+        pairs=RESULTS / "irpairs" / "ir_pairs.tsv.gz",
+    params:
+        family=FAMILY_ARG,
+        max_gap=config.get("max_gap", 10000),
+        min_arm=config.get("min_arm_len", 100),
+        max_partners=config.get("max_partners", 5),
+    log:
+        RESULTS / "logs" / "irpairs.log",
+    shell:
+        "dormite irpairs --te-loci {input.te_loci} {params.family} "
+        "--max-gap {params.max_gap} --min-arm-len {params.min_arm} "
+        "--max-partners {params.max_partners} "
+        "--transcripts {input.transcripts} --exons {input.exons} "
+        "--three-utr {input.three_utr} --out {output.pairs} > {log} 2>&1"
+
+
+rule quant:
+    """Quantifier output -> canonical long count table.
+
+    `--flag-exonic` additionally writes clean/exonic/unannotated partitions and
+    reports what share of TE signal falls on exon-overlapping loci.
+    """
+    input:
+        counts=config["counts"],
+        te_loci=rules.annotate.output.te_loci,
+    output:
+        counts=RESULTS / "quant" / "counts.tsv.gz",
+    params:
+        fmt=config.get("quant_format", "tetranscripts"),
+        min_count=config.get("min_count", 10),
+        min_samples=config.get("min_samples", 2),
+        max_exon_frac=config.get("max_exon_frac", 0.0),
+    log:
+        RESULTS / "logs" / "quant.log",
+    shell:
+        "dormite quant --input {input.counts} --format {params.fmt} "
+        "--min-count {params.min_count} --min-samples {params.min_samples} "
+        "--te-loci {input.te_loci} --flag-exonic "
+        "--max-exon-frac {params.max_exon_frac} "
+        "--out {output.counts} > {log} 2>&1"
+
+
+rule score:
+    """Per-sample dormancy, IR-dsRNA load and ADAR buffering."""
+    input:
+        counts=rules.quant.output.counts,
+        pairs=rules.irpairs.output.pairs,
+    output:
+        scores=RESULTS / "score" / "scores.tsv",
+    params:
+        sig=f"--signatures {config['signatures']}" if config.get("signatures") else "",
+        idmap=f"--id-map {config['id_map']}" if config.get("id_map") else "",
+        perms=config.get("permutations", 1000),
+    log:
+        RESULTS / "logs" / "score.log",
+    shell:
+        "dormite score --counts {input.counts} --ir-pairs {input.pairs} "
+        "{params.sig} {params.idmap} --permutations {params.perms} "
+        "--out {output.scores} > {log} 2>&1"
+
+
+rule de:
+    """Differential expression over genes and TEs jointly."""
+    input:
+        counts=rules.quant.output.counts,
+        samples=config["samples"],
+    output:
+        de=RESULTS / "de" / "de_results.tsv.gz",
+    params:
+        ref=config["reference_level"],
+        test=config["test_level"],
+        cond=config.get("condition_col", "condition"),
+        norm=config.get("normalise_on", "gene"),
+    log:
+        RESULTS / "logs" / "de.log",
+    shell:
+        "dormite de --counts {input.counts} --samples {input.samples} "
+        "--condition-col {params.cond} --reference {params.ref} --test {params.test} "
+        "--normalise-on {params.norm} --out {output.de} > {log} 2>&1"
+
+
+rule survival:
+    """Cox and Kaplan-Meier against the per-sample scores."""
+    input:
+        scores=rules.score.output.scores,
+        clinical=config["clinical"],
+    output:
+        cox=RESULTS / "survival" / "cox_summary.tsv",
+    params:
+        covars=("--covariates " + " ".join(config["covariates"])) if config.get("covariates") else "",
+        time_col=config.get("time_col", "time"),
+        event_col=config.get("event_col", "event"),
+    log:
+        RESULTS / "logs" / "survival.log",
+    shell:
+        "dormite survival --scores {input.scores} --clinical {input.clinical} "
+        "{params.covars} --time-col {params.time_col} --event-col {params.event_col} "
+        "--out {output.cox} > {log} 2>&1"
+
+
+rule report:
+    """Assemble the run into one readable summary."""
+    input:
+        pairs=rules.irpairs.output.pairs,
+        scores=rules.score.output.scores,
+        de=rules.de.output.de,
+        cox=rules.survival.output.cox,
+    output:
+        report=RESULTS / "report.md",
+    log:
+        RESULTS / "logs" / "report.log",
+    shell:
+        "python scripts/build_report.py --results-dir {RESULTS} --out {output.report} > {log} 2>&1"

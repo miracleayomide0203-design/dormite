@@ -1,0 +1,73 @@
+# dormiTE pipeline configuration.
+#
+# The committed defaults reproduce the validation analysis in docs/RESULTS.md on
+# GSE231776 (human stepwise fibroblast transformation, depositor-supplied
+# Telescope locus-level and TEtranscripts gene+TE matrices). Point `counts`,
+# `samples` and `clinical` at your own files to run your own data.
+
+data_dir: data
+results_dir: results
+
+# --- reference annotation -------------------------------------------------
+# NCBI distributes RepeatMasker output alongside each assembly, which is why the
+# pipeline reads RepeatMasker directly rather than a pre-baked TE GTF: the
+# annotation is then versioned with the assembly and needs no third-party host.
+assembly: GCF_000001405.40_GRCh38.p14
+
+# RepeatMasker and the GTF use RefSeq accessions (NC_000001.11). scripts/fetch_data.py
+# writes the accession-to-chromosome map from the assembly report.
+chrom_map: data/chrom_map.json
+
+# The 24 assembled chromosomes. Leaving this empty would keep unplaced scaffolds
+# and alt contigs too, which is not what docs/RESULTS.md reports. Set e.g.
+# [chr21] for a fast trial run.
+chroms: [chr1, chr2, chr3, chr4, chr5, chr6, chr7, chr8, chr9, chr10, chr11,
+         chr12, chr13, chr14, chr15, chr16, chr17, chr18, chr19, chr20, chr21,
+         chr22, chrX, chrY]
+
+min_element_length: 1
+
+# --- inverted-repeat pair detection ---------------------------------------
+families: [Alu]          # Alu first: IR-Alus dominate immunogenic dsRNA
+max_gap: 10000           # plausible span for fold-back within one transcript
+min_arm_len: 100         # below this an arm cannot nucleate an MDA5-length duplex
+max_partners: 5          # bounds per-element degree; see irpairs._cap_partners
+
+# --- quantification --------------------------------------------------------
+counts: data/GSE231776_TEtranscripts_combined_cntTable.txt.gz
+quant_format: tetranscripts
+min_count: 10
+min_samples: 2
+
+# A locus counts as 'exonic' above this exonic fraction (0.0 = any overlap).
+max_exon_frac: 0.0
+
+# Crosswalk from the quantifier's locus names to annotation te_ids. Required
+# whenever the two disagree, which is the normal case. Build with
+# dormite.scoring.crosswalk_by_overlap from the quantifier's own annotation BED.
+id_map: null
+
+# --- scoring ---------------------------------------------------------------
+# STRONGLY RECOMMENDED: supply a published G0-arrest signature here. The
+# built-in marker sets are curated canonical markers for runnability, not a
+# published classifier. See src/dormite/scoring.py for that provenance note.
+signatures: null
+permutations: 1000
+
+# --- differential expression ----------------------------------------------
+samples: config/GSE231776_samples.tsv   # committed; fetch_data.py does not supply it
+condition_col: condition
+reference_level: EP           # parental fibroblast
+test_level: HRAS              # fully transformed
+normalise_on: gene            # never 'te_locus'; see de.py module docstring
+
+# --- survival ---------------------------------------------------------------
+# No public dataset in this repository carries both event-free survival and
+# locus-resolved TE counts, so survival is OFF by default: with `clinical: null`
+# the default target stops after differential expression and the whole pipeline
+# runs from `python scripts/fetch_data.py` alone. Point this at your own clinical
+# table (sample_id, time, event) to switch the survival and report stages on.
+clinical: null
+covariates: [dormancy_score]
+time_col: time
+event_col: event

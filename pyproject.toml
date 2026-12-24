@@ -1,0 +1,91 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dormite"
+version = "0.1.0"
+description = "Locus-level transposable element programmes and inverted-repeat dsRNA potential in dormant cancer cells"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dormiTE contributors" }]
+keywords = [
+  "transposable elements", "retrotransposon", "cancer dormancy",
+  "double-stranded RNA", "viral mimicry", "breast cancer", "survival analysis",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "scipy>=1.10",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.7"]
+parquet = ["pyarrow>=12"]
+dev = [
+  "pytest>=7.4",
+  "pytest-cov>=4.1",
+  "hypothesis>=6.80",
+  "ruff>=0.4",
+  "mypy>=1.8",
+]
+
+[project.scripts]
+dormite = "dormite.cli:main"
+
+[project.urls]
+Documentation = "https://github.com/miracleayomide0203-design/dormite/tree/main/docs"
+Source = "https://github.com/miracleayomide0203-design/dormite"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+  "slow: tests that take more than a few seconds",
+  "realdata: tests that require downloaded public datasets",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RET", "ARG", "PTH"]
+# E501: line length is enforced by the formatter, not the linter.
+# N803/N806: statistical code uses the conventional capitals for matrices and
+#   vectors -- X for a design matrix, W for weights, V for a covariance. Renaming
+#   these to lowercase to satisfy PEP 8 would make the implementations harder to
+#   check against the equations they implement, which is the opposite of the
+#   point. Scalars and ordinary variables still follow the rule.
+ignore = ["E501", "N803", "N806"]
+
+[tool.mypy]
+# Checked against 3.12 even though the package supports 3.11 at runtime: current
+# numpy stubs use `type` statements, which mypy only accepts from 3.12 onward.
+# CI therefore runs the type check in its own 3.12 job and the test matrix
+# separately across 3.11-3.13.
+python_version = "3.12"
+packages = ["dormite"]
+mypy_path = "src"
+strict = true
+warn_unreachable = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["dormite"]
+branch = true

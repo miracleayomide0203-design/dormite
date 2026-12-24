@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+title: "dormiTE: transposable element programmes and inverted-repeat dsRNA potential in dormant cancer cells"
+message: "If you use this software, please cite it, and cite the upstream tools and resources it builds on (see README, Acknowledgements)."
+type: software
+authors:
+  - family-names: "Ayomide"
+    given-names: "Olumuyiwa"
+repository-code: "https://github.com/miracleayomide0203-design/dormite"
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-12-19"
+keywords:
+  - transposable elements
+  - retrotransposon
+  - cancer dormancy
+  - disseminated tumour cells
+  - double-stranded RNA
+  - viral mimicry
+  - breast cancer
+abstract: >-
+  dormiTE is an integration layer for asking whether dormant, G0-arrested cancer
+  cells carry a distinct locus-resolved transposable element programme, and
+  whether the immunogenic (inverted-repeat, duplex-forming) fraction of that
+  programme relates to patient outcome. It consumes locus-level TE counts from
+  established quantifiers rather than producing them, builds an auditable
+  inverted-repeat pair catalogue from RepeatMasker annotation, scores dormancy
+  and immunogenic TE load per sample, and tests those scores against
+  event-free survival.

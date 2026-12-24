@@ -1,0 +1,9 @@
+##description: dormiTE toy fixture
+chr1	toy	exon	9000	40000	.	+	.	gene_id "TOYG1"; transcript_id "TOYT1";
+chr1	toy	CDS	9500	30000	.	+	0	gene_id "TOYG1"; transcript_id "TOYT1";
+chr1	toy	exon	200000	260000	.	-	.	gene_id "TOYG2"; transcript_id "TOYT2";
+chr1	toy	CDS	210000	260000	.	-	0	gene_id "TOYG2"; transcript_id "TOYT2";
+chr1	toy	exon	45001	46000	.	+	.	gene_id "TOYG3"; transcript_id "TOYT3";
+chr1	toy	exon	66001	67000	.	+	.	gene_id "TOYG3"; transcript_id "TOYT3";
+chr1	toy	CDS	45101	46000	.	+	0	gene_id "TOYG3"; transcript_id "TOYT3";
+chr1	toy	CDS	66001	66500	.	+	0	gene_id "TOYG3"; transcript_id "TOYT3";

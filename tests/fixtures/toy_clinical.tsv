@@ -1,0 +1,9 @@
+sample_id	time	event
+ctrl0	12	1
+ctrl1	19	0
+ctrl2	26	1
+ctrl3	33	0
+treat0	40	1
+treat1	47	0
+treat2	54	1
+treat3	61	0
