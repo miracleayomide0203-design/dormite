@@ -8,6 +8,8 @@ validation error nobody can act on is barely better than silence.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -308,3 +310,21 @@ def test_row_check_error_is_captured_not_raised() -> None:
     )
     with pytest.raises(SchemaError, match="errored"):
         schema.validate(pd.DataFrame({"a": np.array([1], dtype="int64")}))
+
+
+def test_package_version_matches_pyproject() -> None:
+    """The version is declared in two files; this is what stops them drifting.
+
+    It drifted once already: pyproject.toml was bumped and __init__.py was not,
+    so every provenance record written by the CLI claimed the old version.
+    """
+    import tomllib
+
+    import dormite
+
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    declared = tomllib.loads(pyproject.read_text())["project"]["version"]
+    assert dormite.__version__ == declared, (
+        f"dormite.__version__ is {dormite.__version__!r} but pyproject.toml "
+        f"declares {declared!r}; update src/dormite/__init__.py"
+    )

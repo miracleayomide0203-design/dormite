@@ -87,13 +87,32 @@ every step while genes stay centred (HRAS vs EP: TE median log2FC **+0.834**,
 median **+0.811** log2 units. L1 rises more than *Alu* (+0.957 against +0.540),
 matching that dataset's published emphasis.
 
-> **No dormancy or survival result is claimed here.** GSE231776 has no dormant
-> compartment and no clinical follow-up. Those modules are unit-tested and
-> cross-validated against `lifelines`, and run end to end in CI, but
-> establishing a dormancy–immunogenicity axis needs a cohort with event-free
-> survival and locus-resolved TE counts. `docs/RESULTS.md` §4 states this and
-> every other limitation plainly, including one dataset limitation that
-> materially weakens the per-feature statistics above.
+**A survival result on 3,273 real patients — and it is a null.** Run on SCAN-B
+(`GSE96058`; 336 deaths, 4.35 years median follow-up), a G0-arrest score is
+strongly prognostic on its own (HR **0.727** per SD, 95% CI 0.656–0.804,
+p = 7.9 × 10⁻¹⁰; five-year survival 92.6% against 84.6% by tertile) and carries
+**no information beyond grade, PAM50 subtype, size, nodal status, age, ER and
+HER2** (HR **0.970**, p = 0.74). The ADAR-buffering and interferon scores are
+null throughout.
+
+![Dormancy score and overall survival in SCAN-B](docs/figures/survival_scanb.png)
+
+That null is the honest reading, and reporting the univariable p-value as a
+discovery would have been wrong: the score measures proliferation, which grade
+and PAM50 already measure. The arrest score orders exactly as it must by grade
+(G3 −0.74 → G1 +0.85), Ki67 and subtype, and the Cox fit agrees with `lifelines`
+to **1.4 × 10⁻⁶** across all 12 coefficients on this real cohort — so the null is
+a null, not a broken pipeline.
+
+> **This is not a test of the TE hypothesis.** SCAN-B is gene-level, so there is
+> no TE measurement in it; it is bulk primary tumour, not disseminated tumour
+> cells; and the endpoint is overall survival, not late relapse. That gap is the
+> argument for the advertised project: if a dormancy–dsRNA signal exists, it is
+> not visible in bulk primary tumours through gene-level markers, so it has to
+> be measured at locus resolution, in DTCs, against relapse.
+> `docs/RESULTS.md` §§4–5 state this and every other limitation plainly,
+> including one dataset limitation that materially weakens the per-feature
+> statistics above.
 
 ---
 
@@ -202,6 +221,7 @@ hazard ratio in a clinical cohort.
 | **External cross-validation** | Cox coefficients, standard errors, log-likelihood, Kaplan–Meier and log-rank are checked against `lifelines`. The stronger, library-independent check also runs: the score function must vanish at the fitted optimum. |
 | **Simulated ground truth for DE** | Negative-binomial counts with known fold changes: the method must recover the magnitude, the direction, and control FDR under the null. |
 | **Reproduction on real data** | Published directions recovered on GSE231776; see `docs/RESULTS.md`. |
+| **External cross-validation on a real cohort** | The Cox fit is checked against `lifelines` again on SCAN-B's 3,273 patients, not only on fixtures: all 12 coefficients agree to 1.4e-06 and the log-likelihoods to six decimals. |
 
 How to run each of these, and how to break the package on purpose to check the
 tests really catch it, is in [`docs/TESTING.md`](docs/TESTING.md).
@@ -238,7 +258,7 @@ tests/           251 tests, including property-based and simulation suites
 
 ## Limitations
 
-Stated here, not buried. [`docs/RESULTS.md`](docs/RESULTS.md) §4 has the full
+Stated here, not buried. [`docs/RESULTS.md`](docs/RESULTS.md) §5 has the full
 list.
 
 - The IR pair catalogue is **annotation, not expression**: these are
@@ -252,6 +272,10 @@ list.
   signature via `--signatures` for real work.
 - The bundled GLM is for pipeline self-containment. For a manuscript, use
   `--export-deseq2` and run DESeq2 or edgeR.
+- The SCAN-B survival analysis uses **overall** survival and **gene-level**
+  expression. It tests the dormancy and dsRNA scores, not TE expression, and its
+  adjusted result is null. No cohort with event-free survival *and*
+  locus-resolved TE counts is public in the form this analysis needs.
 - Long-read isoform discovery is out of scope.
 
 ---

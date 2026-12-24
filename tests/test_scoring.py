@@ -338,3 +338,65 @@ def test_expression_matched_null_differs_from_unmatched() -> None:
         counts, picks, n_permutations=200, seed=4, match_expression=False
     )
     assert matched["null_mean"].iloc[0] > unmatched["null_mean"].iloc[0]
+
+
+# --- scoring from a normalised expression matrix ---------------------------
+#
+# Public cohorts almost always distribute normalised values (log2 FPKM, TPM,
+# microarray intensity) rather than raw counts, and those values are floats and
+# may be negative. The rank-based scores need only an ordering within a sample,
+# so they are well defined on such a matrix; these tests pin that contract down.
+
+
+def _wide_matrix() -> pd.DataFrame:
+    rng = np.random.default_rng(20240617)
+    genes = list(ARREST_MARKERS) + list(PROLIFERATION_MARKERS)
+    data = rng.normal(loc=4.0, scale=2.0, size=(len(genes), 8))
+    return pd.DataFrame(data, index=genes, columns=[f"S{i}" for i in range(8)])
+
+
+def test_dormancy_score_accepts_a_wide_expression_matrix() -> None:
+    wide = _wide_matrix()
+    result = dormancy_score(wide)
+    assert result.n_features_used == len(ARREST_MARKERS) + len(PROLIFERATION_MARKERS)
+    assert len(result.values) == wide.shape[1]
+    assert np.all(np.isfinite(result.values))
+
+
+def test_wide_matrix_scoring_tolerates_negative_values() -> None:
+    """log2 ratios and centred microarray data go below zero; counts never do."""
+    wide = _wide_matrix() - 6.0
+    assert (wide.to_numpy() < 0).any()
+    result = dormancy_score(wide)
+    assert np.all(np.isfinite(result.values))
+
+
+def test_wide_matrix_scoring_is_invariant_to_monotone_rescaling() -> None:
+    """Rank-based scores must not care which monotone transform produced the values."""
+    wide = _wide_matrix()
+    baseline = dormancy_score(wide).values
+    rescaled = dormancy_score(np.exp2(wide)).values
+    np.testing.assert_allclose(baseline, rescaled, rtol=0, atol=1e-12)
+
+
+def test_wide_matrix_and_equivalent_long_table_agree() -> None:
+    """The two input shapes are two spellings of the same data."""
+    wide = _wide_matrix().round().astype(int).clip(lower=0)
+    long = wide.stack().reset_index()
+    long.columns = ["feature_id", "sample_id", "count"]
+    long["feature_type"] = "gene"
+    np.testing.assert_allclose(
+        dormancy_score(wide).values, dormancy_score(long).values, rtol=0, atol=1e-12
+    )
+
+
+def test_non_numeric_matrix_is_rejected_with_a_useful_message() -> None:
+    wide = _wide_matrix()
+    wide.insert(0, "description", "some annotation column")
+    with pytest.raises(ValueError, match="not numeric"):
+        dormancy_score(wide)
+
+
+def test_empty_matrix_is_rejected() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        dormancy_score(pd.DataFrame())

@@ -41,7 +41,9 @@ def _section_provenance(results: Path) -> list[str]:
         except Exception:
             continue
         first = d["inputs"][0]["sha256"][:16] + "..." if d.get("inputs") else "-"
-        out.append(f"| {d['stage']} | {d['dormite_version']} | {len(d.get('inputs', []))} | `{first}` |")
+        out.append(
+            f"| {d['stage']} | {d['dormite_version']} | {len(d.get('inputs', []))} | `{first}` |"
+        )
     out.append("")
     return out
 
@@ -76,7 +78,10 @@ def _section_de(results: Path) -> list[str]:
         return ["## Differential expression", "", "No DE table produced.", ""]
     out = ["## Differential expression", ""]
     tested = df.dropna(subset=["log2_fold_change"])
-    out += ["| feature type | tested | median log2FC | % up | FDR<0.05 |", "|---|---:|---:|---:|---:|"]
+    out += [
+        "| feature type | tested | median log2FC | % up | FDR<0.05 |",
+        "|---|---:|---:|---:|---:|",
+    ]
     for ftype, grp in tested.groupby("feature_type", observed=True):
         sig = int((grp["padj"] < 0.05).sum())
         out.append(
@@ -94,8 +99,12 @@ def _section_scores(results: Path) -> list[str]:
     df = _read(results / "score" / "scores.tsv")
     if df is None or df.empty:
         return ["## Per-sample scores", "", "No score table produced.", ""]
-    out = ["## Per-sample scores", "", "| score | n samples | median | min | max | features used |",
-           "|---|---:|---:|---:|---:|---:|"]
+    out = [
+        "## Per-sample scores",
+        "",
+        "| score | n samples | median | min | max | features used |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
     for name, grp in df.groupby("score_name", observed=True):
         out.append(
             f"| {name} | {len(grp)} | {grp['value'].median():.4f} | {grp['value'].min():.4f} | "

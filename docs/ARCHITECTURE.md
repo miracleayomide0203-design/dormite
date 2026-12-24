@@ -381,17 +381,18 @@ but not yet run on real data of this kind. **Out of scope** — not attempted.
 | Advertised aim | dormiTE component | Status |
 |---|---|---|
 | **Aim 1** — characterise TE expression and associated genetic programs in breast cancer DTCs by re-analysing existing scRNA-seq from bone marrow | `quant` (locus-level readers, exon flagging), `de` over the joint gene+TE space | **Demonstrated** for TE and gene expression on real public bulk RNA-seq (GSE231776). The single-cell entry point consumes Stellarscope or scTE output through the same canonical schema but is **implemented and tested** only; no scRNA-seq has been run. |
-| **Aim 1** — the "associated genetic programs" half | `scoring.dormancy_score`, `scoring.permutation_pvalue` | **Implemented and tested** only. Dormancy scoring has not been run on real data, and the built-in marker sets are curated canonical markers, not a published classifier. |
+| **Aim 1** — the "associated genetic programs" half | `scoring.dormancy_score`, `scoring.permutation_pvalue` | **Demonstrated** on 3,273 real patients (SCAN-B, `RESULTS.md` §4): the arrest score orders correctly by grade, Ki67 and PAM50 subtype. The built-in marker sets remain curated canonical markers, not a published classifier. |
 | **Aim 2** — transcripts likely to form immunogenic dsRNA | `annotation`, `irpairs`, `scoring.ir_dsrna_load` | **Demonstrated** for the annotation half: a genome-wide inverted-repeat catalogue built from real GRCh38.p14 RepeatMasker annotation, with transcript context. `ir_dsrna_load` itself is **implemented and tested** only — joining it to expression needs locus coordinates the public count matrix does not carry (`RESULTS.md` §4). |
 | **Aim 2** — novel isoforms and alternative promoters from long reads | — | **Out of scope.** Needs the lab's own nanopore libraries. |
-| **Aim 3** — prognostic significance in public bulk breast cancer RNA-seq, by event-free survival | `scoring`, `survival` | **Implemented and tested** only. The Cox, Kaplan–Meier, log-rank and Schoenfeld implementations are cross-validated against `lifelines` and run end to end in CI, but **no real patient cohort has been analysed in this repository**, and no survival claim is made anywhere in it. |
+| **Aim 3** — prognostic significance in public bulk breast cancer RNA-seq, by event-free survival | `scoring`, `survival` | **Demonstrated for the machinery, null for the biology.** Run on SCAN-B (`RESULTS.md` §4): 3,273 patients, 336 deaths, Cox agreeing with `lifelines` to 1.4e-06 on real data. The arrest score is strongly prognostic alone (HR 0.73 per SD) and null after adjustment (HR 0.97, p = 0.74); the dsRNA-axis scores are null throughout. The cohort provides **overall** survival and **gene-level** expression, so the event-free-survival-plus-TE analysis the aim describes is still **not possible on public data**. |
 
-**Honest gaps, restated so they cannot be missed.** No dormancy result and no
-survival result in this repository rests on real data. Aim 2's isoform-discovery
-half is not attempted. Aim 1's DTC half needs the AllClear bone marrow
-scRNA-seq, and Aim 3 needs a breast cancer cohort carrying both event-free
-survival and locus-resolved TE quantification — a combination that is not public
-in the form this analysis requires.
+**Honest gaps, restated so they cannot be missed.** No *transposable element*
+survival result in this repository rests on real data; §4 tests gene-level
+scores against overall survival, which is a different claim. Aim 2's
+isoform-discovery half is not attempted. Aim 1's DTC half needs the AllClear
+bone marrow scRNA-seq, and Aim 3 needs a breast cancer cohort carrying both
+event-free survival and locus-resolved TE quantification — a combination that is
+not public in the form this analysis requires.
 
 What the repository does demonstrate is that the analytical machinery for all
 three aims is built, tested against external references, and already producing

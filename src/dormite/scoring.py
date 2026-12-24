@@ -25,6 +25,7 @@ from .schemas import SCORE_TABLE
 
 __all__ = [
     "ARREST_MARKERS",
+    "LONG_COLUMNS",
     "DSRNA_SENSORS",
     "INTERFERON_STIMULATED",
     "PROLIFERATION_MARKERS",
@@ -188,15 +189,46 @@ class ScoreResult:
         return SCORE_TABLE.validate(out)
 
 
-def _wide_for(counts: pd.DataFrame, feature_type: str | None) -> pd.DataFrame:
-    sub = counts if feature_type is None else counts[counts["feature_type"] == feature_type]
-    if sub.empty:
+LONG_COLUMNS = frozenset({"feature_id", "feature_type", "sample_id", "count"})
+
+
+def _as_matrix(data: pd.DataFrame, feature_type: str | None) -> pd.DataFrame:
+    """Accept either a canonical long count table or a wide expression matrix.
+
+    The rank-based scores need only an ordering of features within each sample,
+    so they work on any monotone measure of expression. That matters in
+    practice: most public cohorts distribute normalised values (log2 FPKM, TPM,
+    microarray intensities) rather than raw counts, and requiring counts would
+    make the scoring modules unusable on exactly the clinical datasets that
+    carry survival data.
+
+    A wide matrix is features (index) by samples (columns) and may hold any
+    continuous values, negatives included. ``feature_type`` is ignored for a
+    wide matrix, which carries no type column.
+    """
+    if LONG_COLUMNS.issubset(data.columns):
+        sub = data if feature_type is None else data[data["feature_type"] == feature_type]
+        if sub.empty:
+            return pd.DataFrame()
+        wide = sub.pivot_table(
+            index="feature_id", columns="sample_id", values="count", aggfunc="sum", fill_value=0
+        )
+        wide.columns.name = None
+        return wide
+
+    if data.empty:
         return pd.DataFrame()
-    wide = sub.pivot_table(
-        index="feature_id", columns="sample_id", values="count", aggfunc="sum", fill_value=0
-    )
-    wide.columns.name = None
-    return wide
+    if not all(pd.api.types.is_numeric_dtype(data[c]) for c in data.columns):
+        bad = [c for c in data.columns if not pd.api.types.is_numeric_dtype(data[c])][:5]
+        raise ValueError(
+            f"expected a long count table with columns {sorted(LONG_COLUMNS)}, or a wide "
+            f"features-by-samples matrix of numbers; column(s) {bad} are not numeric"
+        )
+    return data
+
+
+def _wide_for(counts: pd.DataFrame, feature_type: str | None) -> pd.DataFrame:
+    return _as_matrix(counts, feature_type)
 
 
 def rank_score(
@@ -217,10 +249,12 @@ def rank_score(
     """
     wide = _wide_for(counts, feature_type)
     if wide.empty:
-        raise ValueError(
-            f"no features of type {feature_type!r} in the count table; "
-            f"present types are {sorted(set(counts['feature_type'].astype(str)))}"
-        )
+        if LONG_COLUMNS.issubset(counts.columns):
+            raise ValueError(
+                f"no features of type {feature_type!r} in the count table; "
+                f"present types are {sorted(set(counts['feature_type'].astype(str)))}"
+            )
+        raise ValueError("the expression matrix is empty")
 
     wanted = list(dict.fromkeys(str(f) for f in features))
     present = [f for f in wanted if f in wide.index]

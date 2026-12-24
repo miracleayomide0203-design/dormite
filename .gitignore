@@ -24,8 +24,12 @@ data/*
 !data/.gitkeep
 !data/manifest.json
 
-# Pipeline outputs
-results/
+# Pipeline outputs. The SCAN-B survival result is the exception: it is small,
+# and committing it lets a reader see the numbers behind docs/RESULTS.md 4
+# without first streaming 564 MB from GEO.
+results/*
+!results/scanb_survival.json
+!results/scanb_survival.tsv
 work/
 .snakemake/
 

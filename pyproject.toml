@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dormite"
-version = "0.1.0"
+version = "0.2.0"
 description = "Locus-level transposable element programmes and inverted-repeat dsRNA potential in dormant cancer cells"
 readme = "README.md"
 requires-python = ">=3.11"

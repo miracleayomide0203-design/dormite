@@ -7,6 +7,48 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Because the five table schemas in `src/dormite/schemas.py` are the public API,
 any change to one of them is a breaking change and bumps the major version.
 
+## [0.2.0] - 2026-12-24
+
+The survival stage, run on a real patient cohort for the first time.
+
+### Added
+
+- **SCAN-B survival analysis** (`scripts/fetch_scanb.py`,
+  `scripts/survival_scanb.py`, `scripts/figure_survival.py`). Dormancy,
+  ADAR-buffering and interferon scores tested against overall survival in GEO
+  `GSE96058`: 3,273 patients, 336 deaths. The analysis is pre-specified, the
+  three adjusted models are the primary tests, and the result is reported as the
+  null it is. See `docs/RESULTS.md` §4.
+- **Scoring from normalised expression.** `scoring` now accepts a wide
+  features-by-samples matrix of continuous values in addition to the canonical
+  long count table. Public cohorts distribute log2 FPKM, TPM or intensities
+  rather than raw counts, and the rank-based scores are well defined on any
+  monotone measure; requiring integer counts made the scoring modules unusable
+  on exactly the datasets that carry clinical outcome. Six tests cover negative
+  values, monotone-rescaling invariance, agreement with the equivalent long
+  table, and rejection of non-numeric input.
+- `docs/figures/survival_scanb.png` — Kaplan–Meier by arrest-score tertile, and
+  a forest plot of every score before and after adjustment.
+
+### Changed
+
+- `docs/ARCHITECTURE.md` §7 — Aim 1's "associated genetic programs" half and
+  Aim 3 move from *implemented and tested* to *demonstrated*, with the standing
+  caveat that the event-free-survival-plus-TE analysis the aim describes is
+  still not possible on public data.
+- `docs/RESULTS.md` — former §4 (limitations) renumbered to §5.
+
+### Fixed
+
+- `scripts/survival_scanb.py` selected the models for multiplicity correction
+  with `str.endswith("adjusted")`, which also matches `"unadjusted"`; all six
+  models were being corrected instead of the three pre-specified ones. The
+  models now carry an explicit flag, asserted to select exactly three.
+- The same script exponentiated `CoxResult.confidence_interval()`, which is
+  already on the hazard-ratio scale, producing intervals that did not contain
+  their own point estimates. A guard now raises if a hazard ratio falls outside
+  its interval.
+
 ## [0.1.0] - 2026-12-19
 
 First release.

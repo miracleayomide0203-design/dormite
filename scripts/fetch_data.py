@@ -109,8 +109,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--assembly", default="GCF_000001405.40_GRCh38.p14")
     ap.add_argument("--out-dir", default="data")
-    ap.add_argument("--geo", nargs="*", default=list(DEFAULT_GEO_FILES),
-                    help="GEO paths as ACCESSION/suppl/FILENAME")
+    ap.add_argument(
+        "--geo",
+        nargs="*",
+        default=list(DEFAULT_GEO_FILES),
+        help="GEO paths as ACCESSION/suppl/FILENAME",
+    )
     ap.add_argument("--skip-geo", action="store_true")
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args(argv)

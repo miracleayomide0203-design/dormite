@@ -198,7 +198,127 @@ limits per-feature power; see section 4.
 
 ---
 
-## 4. What these results do not show
+## 4. Dormancy scoring and survival in a 3,273-patient cohort (GSE96058)
+
+This section exists because survival machinery that has never been run on
+patient data is an untested claim. It is the one place in this repository where
+a clinical endpoint is analysed, and the result is a **null** — reported as
+such.
+
+### 4.1 Cohort
+
+SCAN-B (GEO `GSE96058`) is a population-based Swedish cohort of primary breast
+cancers with RNA-seq and clinical follow-up. The deposit carries 3,409
+libraries; 136 of these are technical replicates of patients already present, so
+they are dropped, leaving **3,273 patients and 336 deaths**, with a median
+follow-up of **4.35 years** (maximum 6.77). All 89 marker genes used by the
+scoring module are present in the expression matrix.
+
+Two properties of this cohort bound what it can answer, and both are stated
+before any result:
+
+* The endpoint is **overall survival, not relapse-free survival**. Dormancy is a
+  hypothesis about *late relapse*; overall survival over 4.35 years is not the
+  endpoint the hypothesis is about.
+* The expression is **gene-level**, so `ir_dsrna_load` cannot be computed and no
+  TE-expression survival claim is made.
+
+### 4.2 Design, fixed before the models were fitted
+
+Three scores are tested: a G0-arrest score (`dormancy_score`), an ADAR-buffering
+score (`adar_buffer_score`, editing and decay capacity against dsRNA sensing)
+and an interferon score. Each is standardised across patients, so every hazard
+ratio below is *per standard deviation*.
+
+Each score is fitted twice: alone, and with age, log2 tumour size, nodal status,
+histological grade, ER status, HER2 status and PAM50 subtype. **The adjusted
+model is the test that matters.** A score built from arrest and proliferation
+markers is close to the inverse of proliferation, and proliferation is already
+the dominant prognostic axis in breast cancer through grade and PAM50 subtype.
+An unadjusted association would therefore tell us nothing we did not know. The
+three adjusted models are the primary tests, and their p-values are
+Benjamini–Hochberg corrected across those three.
+
+### 4.3 The scores measure what they claim to
+
+A null result is only interpretable if the instrument works, so the arrest score
+is first checked against orthogonal clinical annotation. It orders exactly as a
+proliferation-inverse score must, and nothing about the ordering was fitted:
+
+| Grouping | Mean arrest score, low to high |
+|---|---|
+| Histological grade | G3 −0.74, G2 +0.32, G1 +0.85 |
+| Ki67 status | high −0.43, low +0.61 |
+| PAM50 subtype | Basal −1.13, LumB −0.86, Her2 −0.60, LumA +0.62, Normal +0.81 |
+
+The covariates behave as the literature requires too: age HR 2.12 per decade,
+tumour size HR 1.61 per doubling, Basal subtype HR 3.00 (all p < 1e-4).
+
+Finally, the Cox implementation itself was checked against `lifelines` on this
+cohort, not only on fixtures: across all 12 coefficients of the adjusted model
+the largest absolute difference is **1.4e-06**, the log-likelihoods agree to six
+decimal places (−1878.937304), and the p-value for the score term is identical
+to four significant figures (0.7403).
+
+### 4.4 Result
+
+![Dormancy score and overall survival in SCAN-B](figures/survival_scanb.png)
+
+| Score | Model | n | deaths | HR per SD (95% CI) | p | BH p | PH p |
+|---|---|---|---|---|---|---|---|
+| G0-arrest | alone | 3,273 | 336 | **0.727 (0.656–0.804)** | 7.9e-10 | — | 0.012 |
+| G0-arrest | adjusted | 2,833 | 268 | 0.970 (0.807–1.164) | 0.74 | 0.92 | 0.18 |
+| ADAR buffering | alone | 3,273 | 336 | 0.960 (0.863–1.068) | 0.45 | — | 0.97 |
+| ADAR buffering | adjusted | 2,833 | 268 | 0.955 (0.852–1.072) | 0.44 | 0.92 | 0.75 |
+| Interferon | alone | 3,273 | 336 | 0.942 (0.845–1.051) | 0.28 | — | 0.87 |
+| Interferon | adjusted | 2,833 | 268 | 0.994 (0.885–1.117) | 0.92 | 0.92 | 0.45 |
+
+By tertile of the arrest score, five-year overall survival is 92.6% (high),
+87.1% (mid) and 84.6% (low), log-rank p = 1.5e-08.
+
+**The arrest score is strongly prognostic on its own and carries no information
+beyond established clinical factors.** The hazard ratio moves from 0.727 to
+0.970 and the p-value from 7.9e-10 to 0.74 once grade, subtype, size, nodal
+status, age, ER and HER2 enter the model. This is the expected result, and
+reporting the univariable p-value as a finding would have been wrong: it
+measures proliferation, which grade and PAM50 already measure.
+
+Neither dsRNA-axis score is prognostic in primary tumours, adjusted or not. A
+pre-specified interaction, testing whether the ADAR-buffering axis matters more
+in arrested tumours, is also null (HR 0.916, 95% CI 0.807–1.039, p = 0.17).
+
+One caveat on the univariable arrest model: the scaled Schoenfeld test rejects
+proportional hazards (p = 0.012), so its single hazard ratio averages over a
+changing effect. The adjusted model, which is the inferential one, shows no
+violation (p = 0.18).
+
+### 4.5 What this does and does not establish
+
+It establishes that the scoring and survival stages run correctly end to end on
+a real cohort of thousands of patients, that the scores track the biology they
+claim to, and that the Cox implementation matches a reference library on real
+data.
+
+It does not test the transposable element hypothesis at all. SCAN-B is
+gene-level, so there is no TE measurement here; it is bulk primary tumour, not
+disseminated tumour cells in bone marrow; and the endpoint is overall survival
+rather than late relapse.
+
+That gap is the point. If a dormancy–dsRNA signal exists, this analysis shows it
+is **not** visible in bulk primary tumours through gene-level markers and
+established clinical factors — which is precisely the argument for measuring it
+where the hypothesis actually lives: at locus resolution, in disseminated
+tumour cells, against relapse. That is the advertised project.
+
+Reproduce with:
+
+```bash
+python scripts/fetch_scanb.py --out-dir data     # ~600 MB streamed, filtered to 87 genes
+python scripts/survival_scanb.py                 # writes results/scanb_survival.{json,tsv}
+python scripts/figure_survival.py                # writes docs/figures/survival_scanb.png
+```
+
+## 5. What these results do not show
 
 **The per-feature statistics in §3 are underpowered, and the reason is the
 dataset.** GSE231776 contains a **single** EP parental sample. With one
@@ -224,14 +344,17 @@ heuristic over four annotation features, as §3.2 of `ARCHITECTURE.md` states.
 For thermodynamics, feed the emitted pair coordinates to `RNAduplex`,
 `einverted` or `dsRNAscan`.
 
-**No dormancy or survival result is reported here.** GSE231776 is a fibroblast
-transformation series: it has no dormant compartment and no clinical follow-up.
-The dormancy and survival modules are unit-tested and validated against
-`lifelines`, and the CLI runs them end to end on the bundled fixtures, but this
-page contains **no claim** that a dormancy–immunogenicity axis predicts relapse.
-Establishing that needs a breast cancer cohort with event-free survival and
-locus-resolved TE quantification, which is precisely the analysis the advertised
-project would carry out on AllClear data.
+**No TE-expression survival result is reported here, and §4 is not one.** §4
+analyses a real cohort of 3,273 patients, but with gene-level expression and
+overall survival: it tests the dormancy and dsRNA *scores*, not transposable
+element expression, and it returns a null once established clinical factors are
+in the model. GSE231776 (§3) is a fibroblast transformation series with no
+dormant compartment and no clinical follow-up. So this page contains **no
+claim** that a dormancy–immunogenicity axis predicts relapse. Establishing that
+needs a breast cancer cohort carrying event-free survival *and* locus-resolved
+TE quantification — a combination that is not public in the form this analysis
+requires, and precisely the analysis the advertised project would carry out on
+AllClear data.
 
 **The built-in marker sets are not a published classifier.** See the provenance
 note in `src/dormite/scoring.py`. Supply a published G0-arrest signature via
