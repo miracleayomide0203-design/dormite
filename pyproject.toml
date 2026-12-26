@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dormite"
-version = "0.2.0"
+version = "0.2.1"
 description = "Locus-level transposable element programmes and inverted-repeat dsRNA potential in dormant cancer cells"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -38,6 +38,11 @@ dev = [
   "hypothesis>=6.80",
   "ruff>=0.4",
   "mypy>=1.8",
+  # The survival tests cross-check Cox, Kaplan-Meier and the log-rank test
+  # against this reference implementation. Without it those tests skip, so a
+  # fresh `pip install -e ".[dev]"` would report a green suite that never
+  # exercised the survival module at all.
+  "lifelines>=0.27",
 ]
 
 [project.scripts]

@@ -212,7 +212,7 @@ hazard ratio in a clinical cohort.
 
 ## Validation
 
-251 tests. Five layers, in increasing order of how much they can embarrass us.
+265 tests. Five layers, in increasing order of how much they can embarrass us.
 
 | Layer | What it does |
 |---|---|
@@ -251,7 +251,7 @@ src/dormite/
 workflow/        Snakemake DAG
 docs/            ARCHITECTURE.md (design spec) · RESULTS.md (findings)
                  APPLYING_TO_NEW_DATA.md (recipes for bulk, single-cell, survival)
-tests/           251 tests, including property-based and simulation suites
+tests/           265 tests, including property-based and simulation suites
 ```
 
 ---

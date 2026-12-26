@@ -8,6 +8,8 @@ amount of internal consistency testing would reveal.
 
 from __future__ import annotations
 
+import importlib.util
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -19,7 +21,16 @@ from dormite.survival import (
     schoenfeld_test,
 )
 
-lifelines = pytest.importorskip("lifelines", reason="cross-validation reference")
+# lifelines is an optional *reference* implementation, declared in the dev
+# extras. Skipping is scoped to the tests that actually compare against it:
+# applied at module level, a missing reference silently removed this file's
+# library-only tests as well - the gradient check, the Kaplan-Meier interval
+# check, Schoenfeld and log-rank - leaving a green suite that had not tested
+# the survival module at all.
+needs_lifelines = pytest.mark.skipif(
+    importlib.util.find_spec("lifelines") is None,
+    reason="lifelines is the cross-validation reference; install the dev extras",
+)
 
 
 @pytest.fixture
@@ -44,6 +55,7 @@ def cohort() -> pd.DataFrame:
 # ------------------------------------------------------- Cox vs. lifelines
 
 
+@needs_lifelines
 @pytest.mark.parametrize("ties", ["efron", "breslow"])
 def test_cox_coefficients_match_lifelines(cohort: pd.DataFrame, ties: str) -> None:
     from lifelines import CoxPHFitter
@@ -90,6 +102,7 @@ def test_cox_gradient_vanishes_at_optimum(cohort: pd.DataFrame) -> None:
     assert np.max(np.abs(grad)) < 1e-6
 
 
+@needs_lifelines
 def test_cox_is_at_least_as_converged_as_lifelines(cohort: pd.DataFrame) -> None:
     """Our optimum must not be worse than the reference implementation's."""
     from lifelines import CoxPHFitter
@@ -109,6 +122,7 @@ def test_cox_is_at_least_as_converged_as_lifelines(cohort: pd.DataFrame) -> None
     assert ll_ours >= ll_theirs - 1e-9
 
 
+@needs_lifelines
 def test_cox_loglik_matches_lifelines(cohort: pd.DataFrame) -> None:
     from lifelines import CoxPHFitter
 
@@ -232,6 +246,7 @@ def test_kaplan_meier_matches_hand_calculation() -> None:
     np.testing.assert_array_equal(km.n_risk, [4, 2, 1])
 
 
+@needs_lifelines
 def test_kaplan_meier_matches_lifelines(cohort: pd.DataFrame) -> None:
     from lifelines import KaplanMeierFitter
 
@@ -283,6 +298,7 @@ def test_km_is_monotone_non_increasing(cohort: pd.DataFrame) -> None:
 # -------------------------------------------------------------- log-rank
 
 
+@needs_lifelines
 def test_logrank_matches_lifelines(cohort: pd.DataFrame) -> None:
     from lifelines.statistics import logrank_test as ll_logrank
 

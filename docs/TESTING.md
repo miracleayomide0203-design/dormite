@@ -7,7 +7,11 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-251 tests, about 40 seconds. If that passes, the package works.
+265 tests, about 10 seconds. If that passes, the package works.
+
+Six of them cross-check the survival module against `lifelines` and skip if it
+is absent; it ships in the `dev` extras, so `pip install -e ".[dev]"` runs the
+full set. The other 26 survival tests run either way.
 
 ## The full gate, the same one CI runs
 

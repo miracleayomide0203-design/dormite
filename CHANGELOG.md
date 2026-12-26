@@ -7,6 +7,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Because the five table schemas in `src/dormite/schemas.py` are the public API,
 any change to one of them is a breaking change and bumps the major version.
 
+## [0.2.1] - 2026-12-26
+
+### Fixed
+
+- **The survival tests skipped silently on a fresh clone.** `lifelines` was used
+  as a cross-validation reference but was never declared as a dependency, and
+  the `importorskip` guarding it sat at module level. A clean
+  `pip install -e ".[dev]"` therefore skipped the *entire* survival module - all
+  32 tests, including the ones needing no reference at all - and reported a
+  green suite that had never exercised Cox, Kaplan-Meier, the log-rank test or
+  Schoenfeld residuals. Found by cloning the published repository and running
+  its own documented install.
+
+  `lifelines>=0.27` is now in the `dev` extras, and the skip is scoped to the
+  six tests that actually compare against it. Without the reference the module
+  now runs 26 tests instead of 0; with the dev extras it runs 32.
+- CI installed `lifelines` by a separate ad-hoc step, so CI and a reader's
+  install disagreed about what the suite covered. The extras are now the single
+  source of truth and the ad-hoc step is gone.
+- Test counts in `README.md` and `docs/TESTING.md` said 251; the suite is 265.
+
 ## [0.2.0] - 2026-12-24
 
 The survival stage, run on a real patient cohort for the first time.
